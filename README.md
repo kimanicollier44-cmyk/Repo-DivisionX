@@ -44,7 +44,7 @@ model API is ever called.**
 
 ---
 
-## What is this about? — 🧰 Tech Stack Badges & Full Architecture Tech Stack
+## 🧰 Tech Stack Badges & Full Architecture Tech Stack
 
 ### 💻 Core Programming Languages & Core Systems
 
