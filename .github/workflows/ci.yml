@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test deps
+        run: pip install pytest
+      - name: Run tests
+        run: pytest -q
+      - name: Smoke checks
+        run: |
+          python main.py checks
+          python main.py demo
+          python main.py six
+          python main.py argon
+          python main.py cycle
+          python main.py latency
+          python main.py divisions
+          python main.py merged
+          python main.py planned
+          python main.py lanes
+          python main.py groups
+          python main.py sandbox
+          python main.py honeypot
