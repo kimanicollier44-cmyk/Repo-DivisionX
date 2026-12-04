@@ -262,6 +262,99 @@ def test_argon_tiers():
 
 
 # ----------------------------------------------------------------------
+# Argon live Gemini door — the provider wired INTO the DECIDER seat.
+# Honest status: live-capable, key-gated / NOT verified-live. Parser
+# tests use MOCKED responses only, labelled mocked.
+# ----------------------------------------------------------------------
+
+def test_gemini_door_registry():
+    door = M.GEMINI_DOOR
+    assert door["provider"] == "google-gemini"
+    assert door["endpoint"] == \
+        "https://generativelanguage.googleapis.com/v1beta"
+    assert door["secret_name"] == "GEMINI_API_KEY"
+    assert door["default_model"] == "gemini-2.5-flash"
+    assert door["status"] == "live-capable, key-gated"
+    assert door["verified_live"] is False
+    # wired into the single existing DECIDER seat, not a parallel one
+    assert door["seat_id"] == M.ARGON_SEAT["seat_id"]
+
+
+def test_gemini_door_no_key_is_off_and_makes_zero_network_attempts(
+        monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    def _raise(*args, **kwargs):
+        raise AssertionError("urlopen must not be called with no key")
+
+    monkeypatch.setattr(M.urllib.request, "urlopen", _raise)
+    out = M.argon_gemini_generate("pytest probe")
+    assert out["state"] == "OFF"
+    assert out["key_present"] is False
+    assert out["network_attempts"] == 0
+    assert out["live_call_made"] is False
+    assert out["text"] is None
+    # the OFF verdict is exactly the DECIDER verdict — nothing loosened
+    assert out["final_verdict"] == out["decider_verdict"]
+    status = M.argon_gemini_status()
+    assert status["key_present"] is False
+    assert status["state"].startswith("OFF")
+
+
+def test_gemini_door_mocked_response_parses_and_stamps_hashes_only(
+        monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "pytest-dummy-not-a-real-key")
+    canned = {"candidates": [{"content": {"parts": [
+        {"text": "mocked gemini reply"}]}}]}
+    monkeypatch.setattr(
+        M.urllib.request, "urlopen",
+        lambda req, timeout=None: M._MockGeminiResponse(canned))
+    ledger = M.AuditLedger()
+    out = M.argon_gemini_generate("pytest probe", ledger=ledger)
+    assert out["state"] == "LIVE_RESPONSE"
+    assert out["text"] == "mocked gemini reply"
+    assert out["live_call_made"] is True
+    assert out["network_attempts"] == 1
+    assert len(out["request_sha256"]) == 64
+    assert len(out["response_sha256"]) == 64
+    assert ledger.verify()
+    # the ledger entry carries hashes only — no key, no prompt text
+    entry = ledger.chain[out["ledger_index"]]
+    assert "pytest probe" not in json.dumps(entry)
+    assert "pytest-dummy-not-a-real-key" not in json.dumps(entry)
+
+
+def test_gemini_door_cannot_loosen_a_decider_hold(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "pytest-dummy-not-a-real-key")
+    canned = {"candidates": [{"content": {"parts": [
+        {"text": "mocked gemini reply"}]}}]}
+    monkeypatch.setattr(
+        M.urllib.request, "urlopen",
+        lambda req, timeout=None: M._MockGeminiResponse(canned))
+    out = M.argon_gemini_generate(
+        "pytest probe", gated_actions=("financial_transaction",))
+    assert out["decider_verdict"] == "HOLD"
+    assert out["final_verdict"] == "HOLD"
+
+
+def test_gemini_door_mock_probe_is_labelled_mocked():
+    probe = M._argon_gemini_mock_probe()
+    assert probe["mocked"] is True
+    assert probe["text"] == "mocked gemini reply"
+    assert probe["live_call_made"] is True
+    assert probe["ledger_verified"] is True
+    assert len(probe["response_sha256"]) == 64
+    assert probe["hold_final_verdict"] == "HOLD"
+
+
+def test_gemini_parse_handles_empty_payloads():
+    assert M._gemini_parse({}) is None
+    assert M._gemini_parse({"candidates": []}) is None
+    assert M._gemini_parse({"candidates": [{"content": {"parts": [
+        {"text": "a"}, {"text": "b"}]}}]}) == "ab"
+
+
+# ----------------------------------------------------------------------
 # sandbox-api merge — the chamber
 # ----------------------------------------------------------------------
 

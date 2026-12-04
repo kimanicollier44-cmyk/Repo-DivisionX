@@ -35,12 +35,13 @@ hash-chained AuditLedger + 14 HOLD gates), **sandbox-api** is a static
 CHAMBER 🧪 (the verbatim chamber module — samples are data only, never
 executed), and **HoneypotX** is a LOG-ONLY honeypot chamber 🍯 (it
 classifies recorded trap logs; it never listens, never blocks, never
-grants access). Gemini Argon 4 sits as the DECIDER seat ♟️ — names-only,
-tighten-only, offline.
+grants access). Gemini Argon 4 sits as the DECIDER seat ♟️ —
+tighten-only, with a live Gemini door wired into the seat (below).
 
-Pure Python standard library. Zero dependencies. Offline and
-deterministic. **No live quantum hardware, no live chain, no cloud or
-model API is ever called.**
+Pure Python standard library. Zero dependencies. Deterministic.
+**No live quantum hardware and no live chain is ever used; the one
+model API door (Gemini) is key-gated — with no key it is OFF and
+makes zero network attempts.**
 
 ---
 
@@ -118,7 +119,7 @@ never touching the registry or its receipt. 🔗
 9. 🍯 **HoneypotX chamber** — classifies recorded trap-log entries
    (SQLi probes, LFI, env harvests, uploads, scanners), scores threats,
    spots bursts and bait sessions. Log-only: no listener, no blocking.
-10. ✅ **Self-verifies** — `python main.py checks` runs 19,152 checks
+10. ✅ **Self-verifies** — `python main.py checks` runs 19,164 checks
     (2 per division + core checks + micro partition proofs) and the
     pytest suite hard-asserts registry identity against Q187x51 itself.
 11. ✂️ **Micro-divides** — the micro toolkit cuts any selection (all,
@@ -129,8 +130,8 @@ never touching the registry or its receipt. 🔗
     health, migration plans, receipt chain): 25 features in all. 🌟
 
 ```
-# CHECKS 19152/19152
-# 96 passed
+# CHECKS 19164/19164
+# 102 passed
 # receipt sha256 4bfef6f42396cd00f66dbf2a0e9f36aa9795a8f996c3380af1948ef1b921df71
 ```
 
@@ -172,7 +173,7 @@ never touching the registry or its receipt. 🔗
 | Command | What it prints |
 |---|---|
 | `python main.py` / `demo` | Full demo: groups, all divisions, cycle, latency, SIx, council, chambers |
-| `python main.py checks` | The 19,152-check self-verification (exit 0 = all pass) |
+| `python main.py checks` | The 19,164-check self-verification (exit 0 = all pass) |
 | `python main.py divisions` | All 9,537 divisions, grouped by lane |
 | `python main.py groups` | The division by GROUP: 11 family groups + Quantum187 core, with counts |
 | `python main.py group <heading\|lane>` | One group's divisions + mean score |
@@ -188,6 +189,7 @@ never touching the registry or its receipt. 🔗
 | `python main.py six` | The SIx Core layer: states, gates, registry |
 | `python main.py argon` | The Argon 4 DECIDER verdict over a cycle |
 | `python main.py council` | SIx core + Argon DECIDER, one picture |
+| `python main.py gemini [text…]` | 🚪 The Argon seat's live Gemini door: status, or one key-gated call |
 | `python main.py sandbox` | sandbox-api chamber: one static detonation + telemetry |
 | `python main.py honeypot` | HoneypotX log-only summary of the recorded trap log |
 | `python main.py micro [options]` | ✂️ Micro divider: cut any selection into proven micro-partitions (next section) |
@@ -370,14 +372,14 @@ flowchart TD
     CORE --> CLI[CLI modes<br/>checks · groups · search · show …]
 ```
 
-### `main.py` — the engine (2,615 lines)
+### `main.py` — the engine (2,877 lines)
 
 ![main.py](assets/scripts/script-main.png)
 
 The whole engine: registry assembly, O(1) indexes, the group/lane
 division, the generic model, the cycle + receipt, the SIx Core, the
 Argon 4 DECIDER, the chamber wiring, the micro divider toolkit (25
-features), all renders, 19,152 checks and the CLI.
+features), all renders, 19,164 checks and the CLI.
 
 ```mermaid
 flowchart TD
@@ -504,7 +506,7 @@ flowchart LR
     C --> D[import main ✔]
 ```
 
-### `tests/test_main.py` — pytest suite (881 lines, 96 tests)
+### `tests/test_main.py` — pytest suite (974 lines, 102 tests)
 
 ![tests](assets/scripts/script-tests.png)
 
@@ -523,7 +525,7 @@ flowchart TD
     A --> E[SIx · Argon · cycle receipt]
     A --> F[Sandbox + HoneypotX merges]
     A --> G[CLI mode smokes]
-    B --> H[96 passed ✔]
+    B --> H[102 passed ✔]
     C --> H
     D --> H
     E --> H
@@ -637,8 +639,8 @@ flowchart LR
 2. **Enter:** `cd Repo-DivisionX`
 3. **(Optional) test deps:** `pip install pytest` — the engine itself
    needs nothing; pytest is only for the test suite.
-4. **Verify:** `python main.py checks` → expect `CHECKS 19152/19152`.
-5. **Test:** `pytest -q` → expect `96 passed`.
+4. **Verify:** `python main.py checks` → expect `CHECKS 19164/19164`.
+5. **Test:** `pytest -q` → expect `102 passed`.
 6. **Explore:** `python main.py groups`, `python main.py show Q187-0001`,
    `python main.py search grover`, `python main.py sandbox`,
    `python main.py honeypot`.
@@ -651,9 +653,11 @@ flowchart LR
 - **Python 3.12+** — that is all. Pure standard library at runtime.
 - **pytest** (development/test only) for the suite.
 - **Pillow** (artwork only) if you want to regenerate the cover/pics.
-- **No** network, **no** API keys, **no** accounts, **no** quantum
-  hardware. The Argon seat is names-only: it presence-checks a key name
-  and never reads or uses a key value.
+- **No** network, **no** accounts, **no** quantum hardware needed.
+  The one optional key is `GEMINI_API_KEY` for the Argon seat's live
+  Gemini door (next section): with no key the door is OFF, and the key
+  value is read from the environment at call time only — it is never
+  stored in any file.
 
 ## FULL project structure tree
 
@@ -695,14 +699,37 @@ Repo-DivisionX/
 ‡ byte-identical to lte-6g's honeypotx.py (Darion's HoneypotX module)
 ```
 
+## 🚪 The Argon live Gemini door
+
+The Gemini live provider is wired **into** the Argon DECIDER seat —
+not a parallel feature. The seat's offline decision model still runs
+first (`argon_decide`), and every door call is bound by it:
+tighten-only, so a Gemini response can never loosen the DECIDER
+verdict, raise a score, or override an SIx HOLD gate.
+
+- 🔌 **Real call code** — `generateContent` against
+  `generativelanguage.googleapis.com/v1beta`, stdlib `urllib` only,
+  default model `gemini-2.5-flash` (`GEMINI_MODEL` env override).
+- 🔑 **Key-gated** — the key is read from the `GEMINI_API_KEY`
+  environment variable at call time only; only its NAME appears in
+  this repo. **No key = OFF**: zero network attempts, no fabricated
+  response (proven by a urlopen-raise test).
+- 🧾 **Hashes only** — ledger entries and receipts carry the request
+  and response sha256, never the key and never the prompt text.
+- 🏷️ **Honest status: live-capable, key-gated / NOT verified-live.**
+  The parser is tested with **MOCKED** responses only (labelled
+  mocked); no real call has been made with a real key.
+- ⌨️ **Try it:** `python main.py gemini` prints the door status;
+  `python main.py gemini <text…>` makes one call when the key is set.
+
 ## Verified numbers
 
 | Fact | Value |
 |---|---|
 | Total divisions | **9,537** (87 merged + 9,450 planned) |
 | Merged source groups | A 57 · B 23 · C 7 |
-| Self-checks | **CHECKS 19152/19152** (`python main.py checks`) |
-| Pytest | **96 passed** (`pytest -q`) |
+| Self-checks | **CHECKS 19164/19164** (`python main.py checks`) |
+| Pytest | **102 passed** (`pytest -q`) |
 | Micro toolkit | 10 dividers · 25 features · audit battery 12/12 proven (`python main.py micro audit`) |
 | Cycle receipt (sha256) | `4bfef6f42396cd00f66dbf2a0e9f36aa9795a8f996c3380af1948ef1b921df71` |
 | Cycle mean score | 81.94 |
@@ -734,8 +761,11 @@ Control, software & compilers 700 · Quantum187 core 28 = **9,537** ✔
   They do not exist yet and are never claimed to.
 - 🧠 The SIx Core is the family form grounded in `six/src/` semantics;
   the 14 HOLD gate **names are modelled** on the SIx gate layer.
-- ♟️ The Argon 4 seat is **names-only**: a deterministic offline
-  decision model over local cycle data. No Gemini call is made, ever.
+- ♟️ The Argon 4 DECIDER itself is a deterministic offline decision
+  model over local cycle data. Its live Gemini door is **key-gated**:
+  with no `GEMINI_API_KEY` in the environment it is OFF and makes
+  zero network attempts; it is live-capable but **NOT verified-live**,
+  and its parser is tested with mocked responses only.
 - 🧪 The sandbox chamber is the **static, defensive** version of the
   sandbox-api idea (as merged in OmniData-X) — not the sandbox-api
   product's source, and it claims no live detonation.
