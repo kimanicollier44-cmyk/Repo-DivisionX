@@ -1,0 +1,1 @@
+Repo-DivisionX by Darion Kellar: all 9,537 quantum divisions of the Q187 family divided into ONE functional repo, by group and by lane, extending Q187x51. SIx Core with sandbox-api chamber and HoneypotX log-only merged in, and Gemini Argon 4 DECIDER, O(1) routing by id, name and codename. Python stdlib, offline, deterministic, sha256 cycle receipt.
