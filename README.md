@@ -44,7 +44,7 @@ model API is ever called.**
 
 ---
 
-## 🧰 Tech Stack Badges & Full Architecture Tech Stack
+## What is this about? — 🧰 Tech Stack Badges & Full Architecture Tech Stack
 
 ### 💻 Core Programming Languages & Core Systems
 
@@ -118,13 +118,19 @@ never touching the registry or its receipt. 🔗
 9. 🍯 **HoneypotX chamber** — classifies recorded trap-log entries
    (SQLi probes, LFI, env harvests, uploads, scanners), scores threats,
    spots bursts and bait sessions. Log-only: no listener, no blocking.
-10. ✅ **Self-verifies** — `python main.py checks` runs 19,119 checks
-    (2 per division + core checks) and the pytest suite hard-asserts
-    registry identity against Q187x51 itself.
+10. ✅ **Self-verifies** — `python main.py checks` runs 19,152 checks
+    (2 per division + core checks + micro partition proofs) and the
+    pytest suite hard-asserts registry identity against Q187x51 itself.
+11. ✂️ **Micro-divides** — the micro toolkit cuts any selection (all,
+    a group, a lane, a codename range) into balanced micro-partitions
+    under 10 dividers, each with an exhaustive/disjoint/ordered proof
+    and a sha256 audit receipt — plus 15 more tools (diff, export,
+    collision & gap scans, coverage matrix, ranker, sampler, rotation,
+    health, migration plans, receipt chain): 25 features in all. 🌟
 
 ```
-# CHECKS 19119/19119
-# 46 passed
+# CHECKS 19152/19152
+# 96 passed
 # receipt sha256 4bfef6f42396cd00f66dbf2a0e9f36aa9795a8f996c3380af1948ef1b921df71
 ```
 
@@ -166,7 +172,7 @@ never touching the registry or its receipt. 🔗
 | Command | What it prints |
 |---|---|
 | `python main.py` / `demo` | Full demo: groups, all divisions, cycle, latency, SIx, council, chambers |
-| `python main.py checks` | The 19,119-check self-verification (exit 0 = all pass) |
+| `python main.py checks` | The 19,152-check self-verification (exit 0 = all pass) |
 | `python main.py divisions` | All 9,537 divisions, grouped by lane |
 | `python main.py groups` | The division by GROUP: 11 family groups + Quantum187 core, with counts |
 | `python main.py group <heading\|lane>` | One group's divisions + mean score |
@@ -184,6 +190,121 @@ never touching the registry or its receipt. 🔗
 | `python main.py council` | SIx core + Argon DECIDER, one picture |
 | `python main.py sandbox` | sandbox-api chamber: one static detonation + telemetry |
 | `python main.py honeypot` | HoneypotX log-only summary of the recorded trap log |
+| `python main.py micro [options]` | ✂️ Micro divider: cut any selection into proven micro-partitions (next section) |
+| `python main.py micro audit` | Partition audit battery: every divider proven over all 9,537 divisions |
+| `python main.py features` | 🌟 The micro toolkit's 25 recommended features, each with its command |
+| `python main.py diff --a <spec> --b <spec>` | Compare two selections: added / removed / common counts + samples |
+| `python main.py export --select <spec>` | Deterministic JSON/CSV export manifest (count, order, receipt) — plan only unless `--out` |
+| `python main.py collisions` | Duplicate & collision scan over all names/codenames (clean on this registry) |
+| `python main.py gaps` | Codename gap finder across Q187-001…Q187-9537 (zero gaps) |
+| `python main.py balance` | Lane balance report: counts, max/min/mean, imbalance ratio |
+| `python main.py matrix` | Group × lane coverage matrix (12 × 14) with totals |
+| `python main.py baselines` | Baseline statistics per group and per lane |
+| `python main.py rank [--top N] [--bottom N]` | Ranker: divisions by baseline score, ties by id |
+| `python main.py pattern --prefix/--substring/--suffix` | Name pattern search (count + list) |
+| `python main.py compose --a <spec> --b <spec> --op <op>` | Selection composer: union / intersection / difference with proof |
+| `python main.py sample --n N --seed S` | Deterministic seeded sampler |
+| `python main.py rotation --chunks N --start DATE` | Rotation scheduler: one shard per day over a micro-partition |
+| `python main.py health` | Registry health report with a verdict line |
+| `python main.py migrate --from <spec> --to <spec> --count N` | Migration planner — plan-only, never mutates the registry |
+| `python main.py verify-chain` | Receipt chain verifier: cycle receipt + every audit receipt, chained |
+
+---
+
+## Micro dividers — ✂️
+
+The `micro` mode cuts any **selection** of the registry into balanced
+**micro-partitions** — and every cut ships with a **partition proof**:
+the parts are *exhaustive* (they cover the selection exactly),
+*disjoint* (no division appears twice), *ordered* (ids ascend inside
+every part), and the whole map is stamped with a **sha256 audit
+receipt**. Same input → same partition → same receipt, on every run,
+on every machine. 🧾
+
+**Selections** (what gets cut):
+
+| Selection | Meaning |
+|---|---|
+| *(none)* | All 9,537 divisions |
+| `--group <heading\|lane>` | One family group (or the Quantum187 core) |
+| `--lane <lane>` | One of the 14 lanes |
+| `--range A-B` | A codename/id window, e.g. `--range Q187-0100-Q187-0500` |
+
+**Dividers** (how it gets cut):
+
+| Divider | What it does |
+|---|---|
+| `--by group` | One part per family group + the Quantum187 core *(default)* |
+| `--by lane` | One part per lane (14) |
+| `--by baseline-band` | Baseline score bands (`--band-width N`, default 10 points) |
+| `--by alpha` | Buckets by the first letter of the division name |
+| `--by wave` | By origin: merged originals · original planned · each wave 2–51 |
+| `--by parity` / `--parity` | Odd ids vs even ids |
+| `--by hash-bucket N` / `--hash-bucket N` | Deterministic `sha256(name) mod N` buckets |
+| `--by chunks N` / `--chunks N` / `--shards N` | N balanced contiguous shards (sizes differ by ≤ 1) |
+| `--by round-robin N` / `--round-robin N` | Deal into N interleaved piles (balance proof max − min ≤ 1) |
+| `--cells SIZE --per group\|lane` | Micro-cells of a target size inside each group or lane |
+| `--window SIZE` | Slice the selection into contiguous windows (the range slicer's cut) |
+| `micro audit` | 🔍 The audit battery: every divider proven over all 9,537 divisions (add a divider to audit just that one partition) |
+
+```bash
+python main.py micro                                  # all divisions, by group
+python main.py micro --by hash-bucket 8               # 8 deterministic buckets
+python main.py micro --lane sensing --round-robin 4   # deal the sensing lane into 4 piles
+python main.py micro --range Q187-0100-Q187-0500 --window 100   # slice a codename window
+python main.py micro --cells 100 --per lane           # lane micro-cells of ~100
+python main.py micro audit                            # prove every divider, receipt-stamped
+```
+
+```mermaid
+flowchart TD
+    SEL[Selection<br/>all · group · lane · range] --> DIV{Divider}
+    DIV -->|by group / lane| CAT[Categorical parts]
+    DIV -->|baseline-band / alpha / wave / parity| RULE[Rule buckets]
+    DIV -->|hash-bucket N| HASH[sha256 name mod N]
+    DIV -->|chunks N / round-robin N| BAL[Balanced shards / piles]
+    DIV -->|cells / window| CELL[Micro-cells / windows]
+    CAT --> MAP[Partition map<br/>label → ordered ids]
+    RULE --> MAP
+    HASH --> MAP
+    BAL --> MAP
+    CELL --> MAP
+    MAP --> AUDIT[Partition audit<br/>exhaustive · disjoint · ordered]
+    AUDIT --> RECEIPT[sha256 audit receipt<br/>over the partition map]
+```
+
+---
+
+## 25 recommended features — 🌟
+
+The micro toolkit's feature set (`python main.py features` lists them
+in the engine itself):
+
+1. **Micro-shard planner** — Plan N balanced contiguous shards for any selection — per-shard counts with first/last codenames. `$ python main.py micro --chunks 12`
+2. **Codename range slicer** — Slice a codename window (Q187-0100–Q187-0500) into fixed-size windows. `$ python main.py micro --range Q187-0100-Q187-0500 --window 100`
+3. **Group micro-partitions** — Subdivide each of the 11 groups + the Quantum187 core into micro-cells of a target size. `$ python main.py micro --cells 100 --per group`
+4. **Lane micro-partitions** — Subdivide each of the 14 lanes into micro-cells of a target size. `$ python main.py micro --cells 100 --per lane`
+5. **Baseline band divider** — Partition by baseline score bands (10-point bands by default, `--band-width` to change). `$ python main.py micro --by baseline-band`
+6. **Hash-bucket divider** — Deterministic sha256(name) mod N buckets — stable across runs and machines. `$ python main.py micro --by hash-bucket 8`
+7. **Alphabetical prefix divider** — Buckets by the first letter of the division name. `$ python main.py micro --by alpha`
+8. **Wave/origin divider** — Merged Quantum187 originals vs the original planned set vs each planned wave, with per-wave counts and slices. `$ python main.py micro --by wave`
+9. **Round-robin dealer** — Deal a selection into N interleaved piles, with a balance proof (max − min ≤ 1). `$ python main.py micro --round-robin 6`
+10. **Partition audit** — Verify any partition: exhaustive, disjoint, ordered — and stamp it with a sha256 receipt over the partition map. `$ python main.py micro audit`
+11. **Division diff** — Compare two selections (group / lane / wave / range) — added, removed and common counts, with codename samples. `$ python main.py diff --a wave:merged --b range:Q187-0001-Q187-0187`
+12. **Export planner** — A deterministic export manifest (JSON or CSV: count, order, receipt) for any selection — plan only; writes a file only when `--out` names a path inside the repo dir. `$ python main.py export --select lane:sensing --format json`
+13. **Duplicate & collision scanner** — Scan every name and codename in the registry for exact and case-insensitive collisions — comes back clean on the real registry. `$ python main.py collisions`
+14. **Codename gap finder** — Find missing id ranges across Q187-001…Q187-9537 — zero gaps on the real registry. `$ python main.py gaps`
+15. **Lane balance report** — Per-lane counts with max / min / mean and the imbalance ratio across the 14 lanes. `$ python main.py balance`
+16. **Group × lane coverage matrix** — The full coverage matrix: 11 groups + the Quantum187 core × 14 lanes, row and column totals summing to 9,537. `$ python main.py matrix`
+17. **Baseline statistics** — Mean / median / min / max baseline per group and per lane, deterministic. `$ python main.py baselines`
+18. **Ranker** — Top-N and bottom-N divisions by baseline score, ties broken stably by id. `$ python main.py rank --top 10`
+19. **Name pattern search** — Count and list divisions whose names match a prefix, substring or suffix pattern (with a case-insensitive option). `$ python main.py pattern --prefix Quantum`
+20. **Selection composer** — Union, intersection or difference of two selections, with counts and a partition-style proof. `$ python main.py compose --a lane:hardware --b lane:sensing --op union`
+21. **Deterministic sampler** — A seeded sample of N divisions from any selection — same seed, same sample, every run. `$ python main.py sample --n 10 --seed 42`
+22. **Rotation scheduler** — A deterministic rotation plan over a micro-partition: one shard per day, with the day → shard mapping. `$ python main.py rotation --chunks 7 --start 2027-01-01`
+23. **Registry health report** — One-shot integrity summary: totals, group/lane sums, collision scan, gap scan, receipt match — and a verdict line. `$ python main.py health`
+24. **Migration planner** — Plan-only moves of divisions between groups/lanes: counts before/after; the registry and its receipt are never mutated. `$ python main.py migrate --from lane:hardware --to lane:sensing --count 25`
+25. **Receipt chain verifier** — Chain the cycle receipt together with every partition-audit receipt and verify each link reproduces from its partition map. `$ python main.py verify-chain`
 
 ---
 
@@ -249,14 +370,14 @@ flowchart TD
     CORE --> CLI[CLI modes<br/>checks · groups · search · show …]
 ```
 
-### `main.py` — the engine (1,183 lines)
+### `main.py` — the engine (2,615 lines)
 
 ![main.py](assets/scripts/script-main.png)
 
 The whole engine: registry assembly, O(1) indexes, the group/lane
 division, the generic model, the cycle + receipt, the SIx Core, the
-Argon 4 DECIDER, the chamber wiring, all renders, 19,119 checks and the
-CLI.
+Argon 4 DECIDER, the chamber wiring, the micro divider toolkit (25
+features), all renders, 19,152 checks and the CLI.
 
 ```mermaid
 flowchart TD
@@ -383,14 +504,16 @@ flowchart LR
     C --> D[import main ✔]
 ```
 
-### `tests/test_main.py` — pytest suite (404 lines, 46 tests)
+### `tests/test_main.py` — pytest suite (881 lines, 96 tests)
 
 ![tests](assets/scripts/script-tests.png)
 
 Hard-asserts registry identity against Q187x51 (list equality + data
 module byte hashes + verbatim merge module hashes), exhaustive
 group/lane counts, every CLI mode, the SIx cycle/ledger/gates, Argon
-tighten-only, chamber telemetry, and the HoneypotX log-only contract.
+tighten-only, chamber telemetry, the HoneypotX log-only contract —
+and the full micro toolkit: every divider's partition proof,
+determinism, edge cases, and all 25 features.
 
 ```mermaid
 flowchart TD
@@ -400,7 +523,7 @@ flowchart TD
     A --> E[SIx · Argon · cycle receipt]
     A --> F[Sandbox + HoneypotX merges]
     A --> G[CLI mode smokes]
-    B --> H[46 passed ✔]
+    B --> H[96 passed ✔]
     C --> H
     D --> H
     E --> H
@@ -514,8 +637,8 @@ flowchart LR
 2. **Enter:** `cd Repo-DivisionX`
 3. **(Optional) test deps:** `pip install pytest` — the engine itself
    needs nothing; pytest is only for the test suite.
-4. **Verify:** `python main.py checks` → expect `CHECKS 19119/19119`.
-5. **Test:** `pytest -q` → expect `46 passed`.
+4. **Verify:** `python main.py checks` → expect `CHECKS 19152/19152`.
+5. **Test:** `pytest -q` → expect `96 passed`.
 6. **Explore:** `python main.py groups`, `python main.py show Q187-0001`,
    `python main.py search grover`, `python main.py sandbox`,
    `python main.py honeypot`.
@@ -537,7 +660,8 @@ flowchart LR
 ```
 Repo-DivisionX/
 ├── main.py                  # the engine: registry, indexes, division,
-│                            # SIx Core, Argon DECIDER, chambers, CLI
+│                            # SIx Core, Argon DECIDER, chambers,
+│                            # micro divider toolkit (25 features), CLI
 ├── divisions_data.py        # registry part 1 of 4 (records 1-365) *
 ├── divisions_data2.py       # registry part 2 of 4 (records 366-1124) *
 ├── divisions_data3.py       # registry part 3 of 4 (records 1125-1898) *
@@ -563,7 +687,8 @@ Repo-DivisionX/
 │       ├── script-tests.png
 │       └── script-dockerfile.png
 └── tests/
-    └── test_main.py         # 46 tests: identity, division, merges, CLI
+    └── test_main.py         # 96 tests: identity, division, merges,
+                             # micro toolkit (25 features), CLI
 
 * byte-identical to Q187x51's registry modules
 † byte-identical to OmniData-X's sandbox_api.py (the sandbox-api merge)
@@ -576,8 +701,9 @@ Repo-DivisionX/
 |---|---|
 | Total divisions | **9,537** (87 merged + 9,450 planned) |
 | Merged source groups | A 57 · B 23 · C 7 |
-| Self-checks | **CHECKS 19119/19119** (`python main.py checks`) |
-| Pytest | **46 passed** (`pytest -q`) |
+| Self-checks | **CHECKS 19152/19152** (`python main.py checks`) |
+| Pytest | **96 passed** (`pytest -q`) |
+| Micro toolkit | 10 dividers · 25 features · audit battery 12/12 proven (`python main.py micro audit`) |
 | Cycle receipt (sha256) | `4bfef6f42396cd00f66dbf2a0e9f36aa9795a8f996c3380af1948ef1b921df71` |
 | Cycle mean score | 81.94 |
 | Argon DECIDER | base PROCEED → verdict CAUTION (tier 32768, tighten-only) |

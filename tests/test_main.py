@@ -402,3 +402,480 @@ def test_cli_demo_and_default(capsys):
 def test_run_checks_all_pass():
     passed, total = M.run_checks()
     assert passed == total
+
+
+# ----------------------------------------------------------------------
+# Micro divider toolkit — dividers (features 1-10)
+# ----------------------------------------------------------------------
+
+def _audit_ok(sel, part):
+    audit = M.partition_audit(sel, part)
+    assert audit["ok"] and audit["total"] == len(sel)
+    assert audit["expected"] == len(sel)
+    return audit
+
+
+def test_micro_by_group_and_lane():
+    full = list(M.DIVISIONS)
+    by_group = M.divide_by_group(full)
+    assert set(by_group) == set(M.ALL_GROUPS)
+    _audit_ok(full, by_group)
+    by_lane = M.divide_by_lane(full)
+    assert set(by_lane) == set(M.LANES)
+    _audit_ok(full, by_lane)
+
+
+def test_micro_baseline_bands():
+    full = list(M.DIVISIONS)
+    bands = M.divide_by_baseline_band(full)
+    assert set(bands) == {"70-79", "80-89", "90-99"}
+    _audit_ok(full, bands)
+    for label, ids in bands.items():
+        lo, hi = (int(x) for x in label.split("-"))
+        assert all(lo <= M.BY_ID[i]["baseline"] <= hi for i in ids)
+    narrow = M.divide_by_baseline_band(full, width=5)
+    _audit_ok(full, narrow)
+
+
+def test_micro_alpha_prefix():
+    full = list(M.DIVISIONS)
+    alpha = M.divide_by_alpha(full)
+    assert len(alpha["prefix Q"]) == 9466
+    assert all(M.BY_ID[i]["name"].upper().startswith(label[-1])
+               for label, ids in alpha.items() for i in ids)
+    _audit_ok(full, alpha)
+
+
+def test_micro_wave_origin():
+    full = list(M.DIVISIONS)
+    waves = M.divide_by_wave(full)
+    assert len(waves) == 52
+    assert waves["merged (Quantum187 live repos)"] == list(range(1, 88))
+    assert waves["original planned (Quantum187)"] \
+        == list(range(88, 188))
+    assert all(len(v) == 187 for k, v in waves.items()
+               if k.startswith("wave"))
+    assert M.division_origin(M.BY_ID[1]) == "merged"
+    assert M.division_origin(M.BY_ID[100]) == "original"
+    assert M.division_origin(M.BY_ID[188]) == "wave-2"
+    assert M.division_origin(M.BY_ID[9537]) == "wave-51"
+    _audit_ok(full, waves)
+
+
+def test_micro_parity():
+    full = list(M.DIVISIONS)
+    parity = M.divide_by_parity(full)
+    assert all(i % 2 == 1 for i in parity["odd ids"])
+    assert all(i % 2 == 0 for i in parity["even ids"])
+    assert len(parity["odd ids"]) == 4769
+    assert len(parity["even ids"]) == 4768
+    _audit_ok(full, parity)
+
+
+def test_micro_hash_bucket_deterministic():
+    full = list(M.DIVISIONS)
+    a = M.divide_by_hash_bucket(full, 8)
+    b = M.divide_by_hash_bucket(full, 8)
+    assert a == b and len(a) == 8
+    for label, ids in a.items():
+        idx = int(label.split()[1])
+        assert all(int(hashlib.sha256(
+            M.BY_ID[i]["name"].encode("utf-8")).hexdigest(), 16) % 8 == idx
+            for i in ids)
+    _audit_ok(full, a)
+
+
+def test_micro_chunks_shard_planner():
+    full = list(M.DIVISIONS)
+    shards = M.divide_chunks(full, 12)
+    assert len(shards) == 12
+    sizes = [len(v) for v in shards.values()]
+    assert max(sizes) - min(sizes) <= 1
+    flat = [i for v in shards.values() for i in v]
+    assert flat == list(range(1, 9538))
+    first = shards["shard 1"]
+    assert M.BY_ID[first[0]]["codename"] == "Q187-001"
+    assert M.BY_ID[first[-1]]["id"] == first[-1]
+    _audit_ok(full, shards)
+
+
+def test_micro_round_robin_balance():
+    full = list(M.DIVISIONS)
+    piles = M.divide_round_robin(full, 6)
+    assert len(piles) == 6
+    sizes = [len(v) for v in piles.values()]
+    assert max(sizes) - min(sizes) <= 1
+    assert piles["pile 1"][:3] == [1, 7, 13]
+    _audit_ok(full, piles)
+
+
+def test_micro_cells_per_group_and_lane():
+    full = list(M.DIVISIONS)
+    cells = M.divide_cells(full, 100, "group")
+    assert all(len(v) <= 100 for v in cells.values())
+    assert any(k.startswith("Algorithms & computation")
+               for k in cells)
+    assert any(k.startswith("Quantum187 core") for k in cells)
+    _audit_ok(full, cells)
+    lane_cells = M.divide_cells(full, 100, "lane")
+    assert all(len(v) <= 100 for v in lane_cells.values())
+    assert any(k.startswith("hardware") for k in lane_cells)
+    _audit_ok(full, lane_cells)
+
+
+def test_micro_range_slicer():
+    sel = M.select_divisions(
+        "range", M.parse_id_range("Q187-0100-Q187-0499"))
+    assert [d["id"] for d in sel] == list(range(100, 500))
+    windows = M.slice_windows(sel, 100)
+    assert len(windows) == 4
+    _audit_ok(sel, windows)
+    assert M.parse_id_range("100-500") == (100, 500)
+    assert M.parse_id_range("Q187-1-Q187-9537") == (1, 9537)
+    with pytest.raises(ValueError):
+        M.parse_id_range("bogus")
+    with pytest.raises(ValueError):
+        M.parse_id_range("Q187-0500-Q187-0100")
+
+
+def test_micro_window_larger_than_range():
+    sel = M.select_divisions("range", (100, 199))
+    windows = M.slice_windows(sel, 500)
+    assert len(windows) == 1
+    _audit_ok(sel, windows)
+
+
+def test_micro_n_larger_than_selection():
+    small = list(M.DIVISIONS)[:5]
+    shards = M.divide_chunks(small, 10)
+    assert len(shards) == 5
+    assert all(len(v) == 1 for v in shards.values())
+    _audit_ok(small, shards)
+    piles = M.divide_round_robin(small, 8)
+    assert len(piles) == 8
+    sizes = [len(v) for v in piles.values()]
+    assert max(sizes) - min(sizes) <= 1
+    _audit_ok(small, piles)
+    buckets = M.divide_by_hash_bucket(small, 64)
+    _audit_ok(small, buckets)
+
+
+def test_micro_empty_selection():
+    empty = M.select_divisions("range", (9990, 9999))
+    assert empty == []
+    assert M.divide_by_group(empty) == {}
+    assert M.divide_by_lane(empty) == {}
+    assert M.divide_chunks(empty, 4) == {}
+    assert M.divide_cells(empty, 10, "group") == {}
+    assert M.slice_windows(empty, 10) == {}
+    audit = M.partition_audit(empty, {})
+    assert audit["ok"] and audit["total"] == 0
+    rr = M.divide_round_robin(empty, 3)
+    assert M.partition_audit(empty, rr)["ok"]
+
+
+def test_micro_audit_receipt_and_tamper():
+    full = list(M.DIVISIONS)
+    part = M.divide_by_group(full)
+    a1 = M.partition_audit(full, part)
+    a2 = M.partition_audit(full, M.divide_by_group(full))
+    assert a1["receipt"] == a2["receipt"]
+    broken = {k: list(v) for k, v in part.items()}
+    first = next(iter(broken))
+    broken[first] = broken[first][:-1]
+    bad = M.partition_audit(full, broken)
+    assert bad["ok"] is False and bad["exhaustive"] is False
+    dup = {k: list(v) for k, v in part.items()}
+    dup[first] = dup[first] + [dup[first][0]]
+    assert M.partition_audit(full, dup)["disjoint"] is False
+
+
+def test_micro_battery_all_prove():
+    battery = M.micro_audit_battery()
+    assert len(battery) == 12
+    for label, audit in battery:
+        assert audit["ok"], label
+        assert audit["total"] == audit["expected"]
+
+
+def test_micro_features_list_is_25():
+    assert len(M.MICRO_FEATURES) == 25
+    for name, blurb, command in M.MICRO_FEATURES:
+        assert name and blurb
+        assert command.startswith("python main.py")
+
+
+def test_cli_micro_and_features(capsys):
+    rc, out = _run(capsys, ["micro", "--by", "hash-bucket", "8"])
+    assert rc == 0 and "PARTITION PROOF" in out and "bucket 0" in out
+    rc, out = _run(capsys, ["micro", "--hash-bucket", "8"])
+    assert rc == 0 and "bucket 7" in out
+    rc, out = _run(capsys, ["micro"])
+    assert rc == 0 and "Algorithms & computation" in out
+    rc, out = _run(capsys, ["micro", "--by", "wave"])
+    assert rc == 0 and "wave 51 (Q187x51)" in out
+    rc, out = _run(capsys, ["micro", "audit"])
+    assert rc == 0 and "AUDIT PASSED" in out
+    rc, out = _run(capsys, ["micro", "audit", "--by", "parity"])
+    assert rc == 0 and "AUDIT PASSED" in out
+    rc, out = _run(capsys, ["micro", "--range",
+                            "Q187-0100-Q187-0499", "--window", "100"])
+    assert rc == 0 and "window 4" in out
+    rc, out = _run(capsys, ["micro", "--lane", "sensing",
+                            "--round-robin", "4"])
+    assert rc == 0 and "pile 4" in out and "813 divisions" in out
+    rc, out = _run(capsys, ["micro", "--group", "hardware",
+                            "--by", "baseline-band"])
+    assert rc == 0 and "Hardware platforms" in out
+    rc, out = _run(capsys, ["micro", "--by", "bogus"])
+    assert rc == 1
+    rc, out = _run(capsys, ["features"])
+    assert rc == 0 and "Micro-shard planner" in out
+    assert "Receipt chain verifier" in out
+    assert "25 recommended features" in out
+
+
+# ----------------------------------------------------------------------
+# Features 11-25 — diff, export, scans, reports, composer, sampler,
+# rotation, health, migration, receipt chain
+# ----------------------------------------------------------------------
+
+def test_diff_selections():
+    sensing = list(M.BY_LANE["sensing"])
+    self_diff = M.diff_selections(sensing, sensing)
+    assert self_diff["only_a"] == 0 and self_diff["only_b"] == 0
+    assert self_diff["common"] == len(sensing)
+    merged = [d for d in M.DIVISIONS if d["status"] == "merged"]
+    first187 = list(M.DIVISIONS)[:187]
+    diff = M.diff_selections(merged, first187)
+    assert diff["common"] == 87 and diff["only_a"] == 0
+    assert diff["only_b"] == 100
+    assert diff["only_b_samples"][0] == "Q187-088"
+
+
+def test_export_plan_json_and_csv():
+    sel = list(M.DIVISIONS)[:10]
+    text, receipt = M.export_plan("test", sel, "json")
+    manifest = json.loads(text)
+    assert manifest["count"] == 10 and manifest["receipt"] == receipt
+    assert manifest["first"] == "Q187-001"
+    assert M.export_plan("test", sel, "json")[1] == receipt
+    csv_text, csv_receipt = M.export_plan("test", sel, "csv")
+    assert csv_receipt == receipt
+    lines = csv_text.splitlines()
+    assert lines[0].startswith("id,codename,name")
+    assert len(lines) == 1 + 10 + 1
+    with pytest.raises(ValueError):
+        M.export_plan("test", sel, "yaml")
+
+
+def test_export_cli_out_must_stay_in_repo(capsys):
+    rc, _out = _run(capsys, ["export", "--select",
+                             "range:Q187-0001-Q187-0005",
+                             "--out", "/tmp/escape.json"])
+    assert rc == 1
+    target = ROOT / "export-plan-test.json"
+    try:
+        rc, out = _run(capsys, ["export", "--select",
+                                "range:Q187-0001-Q187-0005",
+                                "--out", str(target)])
+        assert rc == 0 and target.exists()
+        assert json.loads(target.read_text())["count"] == 5
+    finally:
+        target.unlink(missing_ok=True)
+
+
+def test_collision_scan_clean():
+    scan = M.collision_scan()
+    assert scan["clean"] is True
+    assert scan["name_exact"] == [] and scan["codename_exact"] == []
+    assert scan["name_casefold"] == []
+    assert scan["codename_casefold"] == []
+
+
+def test_gap_scan_zero():
+    scan = M.gap_scan()
+    assert scan["gaps"] == 0 and scan["missing"] == []
+    assert scan["present"] == 9537 and scan["max_id"] == 9537
+    assert scan["codename_mismatches"] == []
+
+
+def test_lane_balance():
+    bal = M.lane_balance()
+    assert bal["max"] == 1133 and bal["min"] == 2
+    assert bal["ratio"] == 566.5
+    assert bal["mean"] == round(9537 / 14, 2)
+    assert sum(bal["counts"].values()) == 9537
+
+
+def test_coverage_matrix():
+    cov = M.coverage_matrix()
+    assert cov["total"] == 9537
+    assert cov["matrix"]["Hardware platforms"]["hardware"] == 1024
+    assert cov["matrix"]["Hardware platforms"]["sensing"] == 0
+    core = cov["matrix"][M.CORE_GROUP]
+    assert core["quantum-information"] == 20
+    assert core["simulation-core"] == 6
+    assert core["adjacent-systems"] == 2
+    assert cov["row_totals"][M.CORE_GROUP] == 28
+    assert cov["col_totals"]["materials-many-body"] == 1133
+    assert sum(cov["col_totals"].values()) == 9537
+
+
+def test_baseline_stats():
+    stats = M.baseline_stats()
+    hw = stats["per_lane"]["hardware"]
+    values = [d["baseline"] for d in M.BY_LANE["hardware"]]
+    assert hw["count"] == 1024
+    assert hw["mean"] == round(sum(values) / len(values), 2)
+    assert hw["min"] == min(values) and hw["max"] == max(values)
+    assert all(70 <= s["min"] and s["max"] <= 94
+               for s in stats["per_group"].values())
+
+
+def test_ranker():
+    top = M.rank_divisions(10)
+    assert all(d["baseline"] == 94 for d in top)
+    assert [d["id"] for d in top] == sorted(d["id"] for d in top)
+    assert top[0]["codename"] == "Q187-023"
+    bottom = M.rank_divisions(10, bottom=True)
+    assert all(d["baseline"] == 70 for d in bottom)
+    assert bottom[0]["codename"] == "Q187-025"
+    assert M.rank_divisions(10) == top
+
+
+def test_pattern_search():
+    _hits, total = M.pattern_search(prefix="Quantum")
+    assert total == 9463
+    _hits, total = M.pattern_search(suffix="-Lab")
+    assert total == 9525
+    _hits, sensitive = M.pattern_search(substring="quantum")
+    _hits, icase = M.pattern_search(substring="quantum",
+                                    ignore_case=True)
+    assert sensitive == 0 and icase == 9466
+    hits, total = M.pattern_search(prefix="Quantum", suffix="-Lab",
+                                   limit=5)
+    assert total > 9000 and len(hits) == 5
+    with pytest.raises(ValueError):
+        M.pattern_search()
+
+
+def test_compose_selections():
+    hw = list(M.BY_LANE["hardware"])
+    se = list(M.BY_LANE["sensing"])
+    union = M.compose_selections(hw, se, "union")
+    assert union["proof"]["identity"] is True
+    assert union["proof"]["result"] == 1024 + 813
+    inter = M.compose_selections(hw, se, "intersection")
+    assert inter["proof"]["result"] == 0
+    diff = M.compose_selections(hw, hw, "difference")
+    assert diff["proof"]["result"] == 0
+    overlap = M.compose_selections(hw, hw, "union")
+    assert overlap["proof"]["common"] == 1024
+    assert overlap["proof"]["result"] == 1024
+    with pytest.raises(ValueError):
+        M.compose_selections(hw, se, "xor")
+
+
+def test_deterministic_sampler():
+    full = list(M.DIVISIONS)
+    a = M.deterministic_sample(full, 25, "42")
+    b = M.deterministic_sample(full, 25, "42")
+    assert [d["id"] for d in a] == [d["id"] for d in b]
+    assert len(a) == 25
+    c = M.deterministic_sample(full, 25, "7")
+    assert [d["id"] for d in a] != [d["id"] for d in c]
+    assert [d["id"] for d in a] == sorted(d["id"] for d in a)
+    small = M.deterministic_sample(full[:3], 10, "42")
+    assert len(small) == 3
+
+
+def test_rotation_scheduler():
+    partition = M.divide_chunks(list(M.DIVISIONS), 7)
+    plan = M.rotation_plan(partition, "2027-01-01")
+    assert len(plan) == 7
+    assert plan[0]["date"] == "2027-01-01"
+    assert plan[1]["date"] == "2027-01-02"
+    assert plan[-1]["date"] == "2027-01-07"
+    assert sum(p["count"] for p in plan) == 9537
+    assert plan[0]["first"] == "Q187-001"
+    assert M.rotation_plan(partition, "2027-01-01") == plan
+    with pytest.raises(ValueError):
+        M.rotation_plan(partition, "01/01/2027")
+
+
+def test_health_report():
+    report = M.health_report()
+    assert report["verdict"] == "PASS"
+    assert all(report["checks"].values())
+    assert report["receipt"] == M.EXPECTED_CYCLE_RECEIPT
+
+
+def test_migration_planner_is_plan_only():
+    before = M.repo_cycle()["sha256"]
+    hw = list(M.BY_LANE["hardware"])
+    se = list(M.BY_LANE["sensing"])
+    plan = M.migration_plan("lane hardware", hw, "lane sensing", se, 25)
+    assert plan["plan_only"] is True
+    assert plan["from_before"] == 1024 and plan["from_after"] == 999
+    assert plan["to_before"] == 813 and plan["to_after"] == 838
+    assert plan["total_before"] == plan["total_after"] == 9537
+    assert len(plan["moved"]) == 25
+    assert len(M.DIVISIONS) == 9537
+    assert M.repo_cycle()["sha256"] == before
+
+
+def test_receipt_chain_verifies():
+    chain = M.receipt_chain()
+    assert chain["verified"] is True
+    assert chain["reproducible"] is True
+    assert chain["cycle_receipt"] == M.EXPECTED_CYCLE_RECEIPT
+    assert len(chain["steps"]) == 13
+    assert chain["steps"][0]["label"] == "cycle receipt"
+    assert M.receipt_chain()["chain_receipt"] == chain["chain_receipt"]
+
+
+def test_selection_spec_parser():
+    label, divs = M.parse_selection_spec("all")
+    assert len(divs) == 9537
+    label, divs = M.parse_selection_spec("lane:sensing")
+    assert len(divs) == 813 and "sensing" in label
+    label, divs = M.parse_selection_spec("group:hardware")
+    assert len(divs) == 1024 and "Hardware platforms" in label
+    label, divs = M.parse_selection_spec("wave:merged")
+    assert len(divs) == 87
+    label, divs = M.parse_selection_spec("wave:51")
+    assert len(divs) == 187
+    label, divs = M.parse_selection_spec("range:Q187-0001-Q187-0187")
+    assert len(divs) == 187
+    with pytest.raises(ValueError):
+        M.parse_selection_spec("bogus:thing")
+    with pytest.raises(ValueError):
+        M.parse_selection_spec("lane:bogus")
+
+
+@pytest.mark.parametrize("argv,fragment", [
+    (["collisions"], "SCAN CLEAN"),
+    (["gaps"], "ZERO GAPS"),
+    (["balance"], "imbalance ratio 566.5"),
+    (["matrix"], "Grand total: 9537"),
+    (["baselines"], "BASELINE STATISTICS"),
+    (["health"], "HEALTH VERDICT: PASS"),
+    (["verify-chain"], "CHAIN VERIFIED"),
+    (["diff", "--a", "wave:merged", "--b", "wave:original"],
+     "DIVISION DIFF"),
+    (["compose", "--a", "lane:hardware", "--b", "lane:sensing",
+      "--op", "union"], "SELECTION COMPOSER"),
+    (["sample", "--n", "3", "--seed", "42"], "DETERMINISTIC SAMPLE"),
+    (["rotation", "--chunks", "3"], "ROTATION PLAN"),
+    (["rank", "--top", "3"], "TOP 3"),
+    (["rank", "--bottom", "3"], "BOTTOM 3"),
+    (["pattern", "--prefix", "Quantum"], "PATTERN SEARCH"),
+    (["migrate", "--from", "lane:hardware", "--to", "lane:sensing",
+      "--count", "3"], "PLAN ONLY"),
+    (["export", "--select", "range:Q187-0001-Q187-0003"],
+     '"count": 3'),
+])
+def test_cli_feature_modes(capsys, argv, fragment):
+    rc, out = _run(capsys, argv)
+    assert rc == 0 and fragment in out
